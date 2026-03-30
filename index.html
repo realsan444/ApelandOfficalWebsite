@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ape child</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    :root {
+      --bg:#000; --s1:#0c0c0c; --s2:#111; --s3:#161616;
+      --bd:#1c1c1c; --bd2:#282828; --bd3:#333;
+      --tx:#f0f0f0; --mt:#555; --dm:#2a2a2a;
+      --green:#22c55e; --red:#ef4444;
+    }
+    html,body { height:100%; overflow:hidden; }
+    body { background:var(--bg); color:var(--tx); font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif; -webkit-font-smoothing:antialiased; }
+
+    /* ─ login overlay ─ */
+    #loginOverlay {
+      position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+      z-index:200; background:var(--bg); transition:opacity .3s ease;
+    }
+    #loginOverlay::before {
+      content:''; position:absolute; inset:0; pointer-events:none;
+      background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),
+                       linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);
+      background-size:48px 48px;
+    }
+    #loginOverlay::after {
+      content:''; position:absolute; top:-8%; left:50%; transform:translateX(-50%);
+      width:640px; height:480px; border-radius:50%; pointer-events:none;
+      background:radial-gradient(ellipse,rgba(255,255,255,.04) 0%,transparent 65%);
+      animation:breathe 9s ease-in-out infinite;
+    }
+    @keyframes breathe {
+      0%,100% { opacity:.5; transform:translateX(-50%) scale(1); }
+      50%      { opacity:1;  transform:translateX(-50%) scale(1.1); }
+    }
+    #loginOverlay.out { opacity:0; pointer-events:none; }
+    .login-wrap { position:relative; z-index:1; width:100%; max-width:400px; padding:20px; }
+    .lcard {
+      background:var(--s1); border:1px solid var(--bd); border-radius:16px;
+      padding:36px 36px 32px;
+      animation:cin .55s cubic-bezier(.16,1,.3,1) both;
+    }
+    @keyframes cin { from{opacity:0;transform:translateY(28px) scale(.97)} to{opacity:1;transform:none} }
+    @keyframes cout { to{opacity:0;transform:translateY(-10px)} }
+    .lcard.out { animation:cout .2s ease forwards; }
+    .lbrand { display:flex; align-items:center; gap:10px; margin-bottom:26px; }
+    .lmark  { width:24px; height:24px; background:var(--tx); border-radius:6px; flex-shrink:0; }
+    .lname  { font-size:15px; font-weight:600; letter-spacing:-.3px; }
+    .ltitle { font-size:22px; font-weight:700; letter-spacing:-.6px; margin-bottom:5px; }
+    .lsub   { font-size:13px; color:var(--mt); margin-bottom:26px; line-height:1.5; }
+    .ldiv   { height:1px; background:var(--bd); margin-bottom:22px; }
+    .ffield { margin-bottom:13px; }
+    .ffield label { display:block; font-size:11px; font-weight:600; color:var(--mt); text-transform:uppercase; letter-spacing:.7px; margin-bottom:6px; }
+    .ffield input {
+      width:100%; background:var(--s2); border:1px solid var(--bd); border-radius:8px;
+      color:var(--tx); font-size:14px; font-family:inherit; padding:11px 14px;
+      outline:none; transition:border-color .15s,background .15s;
+    }
+    .ffield input:focus { border-color:#383838; background:#141414; }
+    .ffield input::placeholder { color:#2c2c2c; }
+    .pwrap { position:relative; }
+    .pwrap input { padding-right:40px; letter-spacing:2px; }
+    .pwrap input::placeholder { letter-spacing:0; }
+    .pbttn { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--mt); cursor:pointer; display:flex; padding:4px; border-radius:4px; transition:color .15s; }
+    .pbttn:hover { color:var(--tx); }
+    .sbtn {
+      width:100%; background:var(--tx); color:var(--bg); border:none; border-radius:8px;
+      padding:12px 20px; font-size:14px; font-weight:700; font-family:inherit;
+      cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px;
+      transition:opacity .15s,transform .1s; letter-spacing:-.1px; margin-top:18px;
+    }
+    .sbtn:hover:not(:disabled) { opacity:.86; }
+    .sbtn:active:not(:disabled) { transform:scale(.985); }
+    .sbtn:disabled { opacity:.3; cursor:not-allowed; }
+    .spnr { width:13px; height:13px; border:2px solid rgba(0,0,0,.25); border-top-color:#000; border-radius:50%; animation:spin .55s linear infinite; display:none; flex-shrink:0; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .errbox { display:none; align-items:center; gap:7px; background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.22); border-radius:8px; padding:10px 13px; margin-top:13px; font-size:13px; color:#f87171; }
+    .errbox.shake { animation:shake .35s ease; }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+
+    /* ─ app ─ */
+    #app { display:flex; height:100vh; opacity:0; transform:translateY(6px); transition:opacity .35s ease,transform .35s ease; }
+    #app.on { opacity:1; transform:none; }
+
+    /* ─ sidebar ─ */
+    .sb { width:220px; min-width:220px; background:var(--s1); border-right:1px solid var(--bd); display:flex; flex-direction:column; height:100vh; padding:18px 0; }
+    .sb-brand { display:flex; align-items:center; gap:9px; padding:0 18px; margin-bottom:24px; }
+    .sb-mark  { width:22px; height:22px; background:var(--tx); border-radius:5px; flex-shrink:0; }
+    .sb-name  { font-size:14px; font-weight:600; letter-spacing:-.3px; }
+    .sb-nav   { padding:0 10px; flex:1; }
+    .nav-lbl  { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:.8px; color:var(--mt); padding:0 8px; margin-bottom:6px; margin-top:14px; }
+    .nitem {
+      display:flex; align-items:center; gap:9px; padding:8px 10px;
+      border-radius:7px; font-size:13px; font-weight:500; color:var(--mt);
+      cursor:pointer; background:none; border:none; font-family:inherit;
+      width:100%; text-align:left; transition:background .15s,color .15s;
+    }
+    .nitem:hover  { background:var(--s2); color:var(--tx); }
+    .nitem.active { background:var(--s3); color:var(--tx); }
+    .nitem svg { flex-shrink:0; opacity:.6; }
+    .nitem:hover svg, .nitem.active svg { opacity:1; }
+    .sb-foot { padding:10px 10px 0; border-top:1px solid var(--bd); }
+    .sb-urow { display:flex; align-items:center; gap:9px; padding:8px 10px; margin-bottom:2px; }
+    .avtr { width:26px; height:26px; border-radius:6px; background:var(--dm); display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; color:var(--tx); flex-shrink:0; text-transform:uppercase; }
+    .sb-uname { font-size:13px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .so-btn { display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:7px; font-size:13px; font-weight:500; color:var(--mt); cursor:pointer; background:none; border:none; font-family:inherit; width:100%; transition:background .15s,color .15s; }
+    .so-btn:hover { background:var(--s2); color:var(--red); }
+
+    /* ─ main ─ */
+    .main { flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; padding:0 28px; height:54px; border-bottom:1px solid var(--bd); flex-shrink:0; }
+    .topbar-title { font-size:14px; font-weight:600; letter-spacing:-.2px; }
+    .uchip { display:flex; align-items:center; gap:7px; background:var(--s1); border:1px solid var(--bd); border-radius:8px; padding:5px 12px 5px 7px; }
+    .uchip .avtr { width:20px; height:20px; border-radius:4px; font-size:9px; }
+    .uchip-name { font-size:13px; font-weight:500; }
+    .sdot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pdot 2.2s ease-in-out infinite; }
+    @keyframes pdot { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .content { flex:1; overflow-y:auto; padding:28px; scrollbar-width:thin; scrollbar-color:#1e1e1e transparent; }
+    .content::-webkit-scrollbar { width:4px; }
+    .content::-webkit-scrollbar-thumb { background:#1e1e1e; border-radius:2px; }
+
+    /* ─ page elements ─ */
+    .pg-title { font-size:26px; font-weight:700; letter-spacing:-.8px; line-height:1.2; margin-bottom:4px; }
+    .pg-sub   { font-size:13px; color:var(--mt); margin-bottom:28px; }
+    .sec { margin-bottom:28px; }
+    .sec-hd { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; color:var(--mt); margin-bottom:12px; }
+    .div { height:1px; background:var(--bd); margin:20px 0; }
+
+    /* ─ stat cards ─ */
+    .sgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:28px; }
+    @media(max-width:1100px) { .sgrid { grid-template-columns:repeat(2,1fr); } }
+    .scard { background:var(--s1); border:1px solid var(--bd); border-radius:12px; padding:20px 20px 18px; transition:border-color .2s,transform .2s; }
+    .scard:hover { border-color:var(--bd2); transform:translateY(-1px); }
+    .scard-lbl { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; color:var(--mt); margin-bottom:12px; }
+    .scard-val { font-size:30px; font-weight:700; letter-spacing:-1.2px; line-height:1; }
+    .scard-sub { font-size:12px; color:var(--mt); margin-top:7px; }
+    .scard-val.green { color:#4ade80; }
+    .scard-val.red   { color:var(--red); }
+
+    /* ─ info grid ─ */
+    .igrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    @media(max-width:700px) { .igrid { grid-template-columns:1fr; } }
+    .icard { background:var(--s1); border:1px solid var(--bd); border-radius:10px; padding:16px 18px; transition:border-color .2s; }
+    .icard:hover { border-color:var(--bd2); }
+    .icard-lbl { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; color:var(--mt); margin-bottom:5px; }
+    .icard-val { font-size:15px; font-weight:600; letter-spacing:-.3px; }
+    .icard-val.green { color:#4ade80; }
+    .icard-val.red   { color:var(--red); }
+    .icard-val.mono  { font-family:ui-monospace,monospace; font-size:13px; letter-spacing:.3px; font-weight:500; }
+
+    /* ─ skeleton ─ */
+    .sk { background:linear-gradient(90deg,#111 25%,#1a1a1a 50%,#111 75%); background-size:200% 100%; animation:shim 1.5s infinite; border-radius:4px; color:transparent; }
+    @keyframes shim { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+  </style>
+</head>
+<body>
+
+<!-- ── LOGIN ── -->
+<div id="loginOverlay">
+  <div class="login-wrap">
+    <div class="lcard" id="lcard">
+      <div class="lbrand"><div class="lmark"></div><span class="lname">ape child</span></div>
+      <h1 class="ltitle">sign in</h1>
+      <p class="lsub">enter the credentials sent to your discord dms</p>
+      <div class="ldiv"></div>
+      <form id="lform" autocomplete="off" novalidate>
+        <div class="ffield">
+          <label>username</label>
+          <input type="text" id="uinput" placeholder="your discord username" spellcheck="false" autocomplete="username" />
+        </div>
+        <div class="ffield">
+          <label>password</label>
+          <div class="pwrap">
+            <input type="password" id="pinput" placeholder="••••••••••••" autocomplete="current-password" />
+            <button type="button" class="pbttn" id="ptoggle" tabindex="-1">
+              <svg id="eyei" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="sbtn" id="sbtn">
+          <div class="spnr" id="spnr"></div>
+          <span id="stxt">sign in</span>
+        </button>
+        <div class="errbox" id="errbox">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span id="errtxt">incorrect username or password</span>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP ── -->
+<div id="app">
+
+  <!-- sidebar -->
+  <aside class="sb">
+    <div class="sb-brand"><div class="sb-mark"></div><span class="sb-name">ape child</span></div>
+    <div class="sb-nav">
+      <div class="nav-lbl">menu</div>
+      <button class="nitem active" data-page="overview" onclick="setPage('overview')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        overview
+      </button>
+      <button class="nitem" data-page="profile" onclick="setPage('profile')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        profile
+      </button>
+    </div>
+    <div class="sb-foot">
+      <div class="sb-urow">
+        <div class="avtr" id="sbavtr">U</div>
+        <div class="sb-uname" id="sbuname">loading</div>
+      </div>
+      <button class="so-btn" onclick="signOut()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        sign out
+      </button>
+    </div>
+  </aside>
+
+  <!-- main -->
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topTitle">overview</span>
+      <div class="uchip">
+        <div class="sdot"></div>
+        <span class="uchip-name" id="chipname">—</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- overview page -->
+      <div id="page-overview">
+        <div class="pg-title">hey, <span id="wuser">—</span></div>
+        <div class="pg-sub">here is what is going on in the server rn</div>
+
+        <div class="sgrid">
+          <div class="scard">
+            <div class="scard-lbl">ur balance</div>
+            <div class="scard-val" id="sv-bal">—</div>
+            <div class="scard-sub" id="sv-balsub">loading</div>
+          </div>
+          <div class="scard">
+            <div class="scard-lbl">server members</div>
+            <div class="scard-val" id="sv-mem">—</div>
+            <div class="scard-sub">non-bot members</div>
+          </div>
+          <div class="scard">
+            <div class="scard-lbl">credentials issued</div>
+            <div class="scard-val" id="sv-creds">—</div>
+            <div class="scard-sub">panel accounts active</div>
+          </div>
+          <div class="scard">
+            <div class="scard-lbl">total server money</div>
+            <div class="scard-val" id="sv-tot">—</div>
+            <div class="scard-sub">combined balance</div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="sec-hd">account overview</div>
+          <div class="igrid">
+            <div class="icard"><div class="icard-lbl">username</div><div class="icard-val" id="ov-user">—</div></div>
+            <div class="icard"><div class="icard-lbl">discord id</div><div class="icard-val mono" id="ov-id">—</div></div>
+            <div class="icard"><div class="icard-lbl">balance status</div><div class="icard-val" id="ov-status">—</div></div>
+            <div class="icard"><div class="icard-lbl">panel access</div><div class="icard-val green">active</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- profile page -->
+      <div id="page-profile" style="display:none">
+        <div class="pg-title">profile</div>
+        <div class="pg-sub">ur account details and economy info</div>
+
+        <div class="sec">
+          <div class="sec-hd">identity</div>
+          <div class="igrid">
+            <div class="icard"><div class="icard-lbl">discord username</div><div class="icard-val" id="pf-user">—</div></div>
+            <div class="icard"><div class="icard-lbl">discord id</div><div class="icard-val mono" id="pf-id">—</div></div>
+          </div>
+        </div>
+
+        <div class="div"></div>
+
+        <div class="sec">
+          <div class="sec-hd">economy</div>
+          <div class="igrid">
+            <div class="icard"><div class="icard-lbl">current balance</div><div class="icard-val" id="pf-bal">—</div></div>
+            <div class="icard"><div class="icard-lbl">wealth tier</div><div class="icard-val" id="pf-tier">—</div></div>
+            <div class="icard"><div class="icard-lbl">total server money</div><div class="icard-val" id="pf-tot">—</div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  const EYE_ON  = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  const EYE_OFF = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+
+  // ── CONFIG ──
+  // When deployed to Cloudflare Pages:
+  //   - Login uses /credentials.json (static file, no server needed)
+  //   - For live money/stats, run: cloudflared tunnel --url http://localhost:3000
+  //     then paste the public HTTPS URL below (e.g. 'https://abc123.trycloudflare.com')
+  const TUNNEL = '';
+
+  const IS_LOCAL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  const API = IS_LOCAL ? '' : TUNNEL;
+
+  const overlay = document.getElementById('loginOverlay');
+  const appEl   = document.getElementById('app');
+  const lcard   = document.getElementById('lcard');
+  const lform   = document.getElementById('lform');
+  const sbtn    = document.getElementById('sbtn');
+  const spnr    = document.getElementById('spnr');
+  const stxt    = document.getElementById('stxt');
+  const errbox  = document.getElementById('errbox');
+  const errtxt  = document.getElementById('errtxt');
+  const pinput  = document.getElementById('pinput');
+  const ptoggle = document.getElementById('ptoggle');
+  const eyei    = document.getElementById('eyei');
+
+  // ── session restore ──
+  const saved = sessionStorage.getItem('ac_user');
+  if (saved) { overlay.style.display = 'none'; boot(saved); }
+
+  // ── password toggle ──
+  ptoggle.addEventListener('click', () => {
+    const show = pinput.type === 'password';
+    pinput.type = show ? 'text' : 'password';
+    eyei.innerHTML = show ? EYE_OFF : EYE_ON;
+  });
+
+  // ── login submit ──
+  lform.addEventListener('submit', async e => {
+    e.preventDefault();
+    const user = document.getElementById('uinput').value.trim();
+    const pw   = pinput.value;
+    if (!user || !pw) return;
+    setLoad(true); hideErr();
+    try {
+      let success = false, resolvedUser = user.toLowerCase();
+      if (IS_LOCAL) {
+        // local: use Express API
+        const r = await fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:user,password:pw}) });
+        const d = await r.json();
+        success = d.success;
+      } else {
+        // deployed: verify against static credentials.json
+        const r = await fetch('/credentials.json');
+        const creds = await r.json();
+        const entry = creds[user.toLowerCase()];
+        success = !!(entry && entry.password === pw);
+      }
+      if (success) {
+        sessionStorage.setItem('ac_user', resolvedUser);
+        lcard.classList.add('out');
+        setTimeout(() => { overlay.classList.add('out'); setTimeout(()=>{ overlay.style.display='none'; boot(resolvedUser); }, 300); }, 200);
+      } else {
+        showErr('incorrect username or password');
+        pinput.value = ''; pinput.focus();
+      }
+    } catch(err) { showErr('connection error — ' + (IS_LOCAL ? 'is the server running?' : err.message)); }
+    setLoad(false);
+  });
+
+  function setLoad(on) { sbtn.disabled=on; spnr.style.display=on?'block':'none'; stxt.textContent=on?'signing in':'sign in'; }
+  function showErr(m)  { errtxt.textContent=m; errbox.style.display='flex'; errbox.classList.remove('shake'); void errbox.offsetWidth; errbox.classList.add('shake'); }
+  function hideErr()   { errbox.style.display='none'; }
+
+  // ── boot dashboard ──
+  async function boot(username) {
+    document.getElementById('wuser').textContent    = username;
+    document.getElementById('sbuname').textContent  = username;
+    document.getElementById('sbavtr').textContent   = username[0].toUpperCase();
+    document.getElementById('chipname').textContent = username;
+    document.getElementById('ov-user').textContent  = username;
+    document.getElementById('pf-user').textContent  = username;
+    requestAnimationFrame(() => appEl.classList.add('on'));
+
+    // discord id from credentials.json (always available, even without tunnel)
+    try {
+      const cr = await fetch('/credentials.json');
+      const creds = await cr.json();
+      const entry = creds[username];
+      if (entry && entry.discordId) {
+        document.getElementById('ov-id').textContent = entry.discordId;
+        document.getElementById('pf-id').textContent = entry.discordId;
+      }
+    } catch {}
+
+    // live data: needs local Express OR Cloudflare Tunnel
+    const liveBase = IS_LOCAL ? '' : TUNNEL;
+    if (!liveBase) {
+      const offline = 'no tunnel set';
+      ['sv-bal','sv-tot','pf-bal','pf-tot'].forEach(id => document.getElementById(id).textContent = offline);
+      ['sv-mem','sv-creds'].forEach(id => document.getElementById(id).textContent = '—');
+      document.getElementById('sv-balsub').textContent = 'set TUNNEL in index.html for live data';
+      document.getElementById('ov-status').textContent = 'tunnel not configured';
+      return;
+    }
+    try {
+      const [mr, sr] = await Promise.all([
+        fetch(liveBase + '/api/me?user=' + encodeURIComponent(username)),
+        fetch(liveBase + '/api/stats')
+      ]);
+      const me = await mr.json();
+      const st = await sr.json();
+
+      const bal = me.balance ?? 0;
+      const bfmt = '$' + bal.toLocaleString();
+      document.getElementById('sv-bal').textContent = bfmt;
+      document.getElementById('pf-bal').textContent = bfmt;
+
+      let tier = '', cls = '';
+      if      (bal < 0)     { tier='in debt 💀';      cls='red';   }
+      else if (bal >= 1e11) { tier='elon musk??? 🤯'; cls='green'; }
+      else if (bal >= 2500) { tier='rich fr 🤑';      cls='green'; }
+      else                  { tier='broke bestie 😞'; cls='';      }
+
+      document.getElementById('sv-balsub').textContent = tier;
+      document.getElementById('ov-status').textContent = tier;
+      document.getElementById('ov-status').className   = 'icard-val' + (cls ? ' ' + cls : '');
+      document.getElementById('pf-tier').textContent   = tier;
+      document.getElementById('pf-tier').className     = 'icard-val' + (cls ? ' ' + cls : '');
+
+      if (st.memberCount !== undefined) count(document.getElementById('sv-mem'),   st.memberCount);
+      if (st.credCount   !== undefined) count(document.getElementById('sv-creds'), st.credCount);
+      if (st.totalMoney  !== undefined) {
+        const tf = '$' + st.totalMoney.toLocaleString();
+        document.getElementById('sv-tot').textContent = tf;
+        document.getElementById('pf-tot').textContent = tf;
+      }
+    } catch(e) { console.warn('live data error', e); }
+  }
+
+  function count(el, target) {
+    const dur=700, t0=performance.now();
+    (function frame(now) {
+      const p = Math.min((now-t0)/dur, 1);
+      const e = 1-Math.pow(1-p, 3);
+      el.textContent = Math.round(target*e).toLocaleString();
+      if (p < 1) requestAnimationFrame(frame);
+    })(performance.now());
+  }
+
+  // ── pages ──
+  function setPage(name) {
+    ['overview','profile'].forEach(p => {
+      document.getElementById('page-'+p).style.display = p===name ? 'block' : 'none';
+    });
+    document.querySelectorAll('.nitem').forEach(b => b.classList.toggle('active', b.dataset.page===name));
+    document.getElementById('topTitle').textContent = name;
+  }
+
+  // ── sign out ──
+  function signOut() {
+    sessionStorage.removeItem('ac_user');
+    appEl.classList.remove('on');
+    overlay.style.display = 'flex';
+    overlay.classList.remove('out');
+    overlay.style.opacity = '0';
+    lcard.classList.remove('out');
+    requestAnimationFrame(() => { overlay.style.transition='opacity .3s ease'; overlay.style.opacity='1'; });
+    document.getElementById('uinput').value = '';
+    pinput.value = '';
+    hideErr();
+  }
+</script>
+</body>
+</html>
